@@ -15,6 +15,7 @@
 #include <asm/hardirq.h>
 #include <asm/io.h>
 #include <asm/posted_intr.h>
+#include <asm/themis_platform.h>
 
 #define ARCH_APICTIMER_STOPS_ON_C3	1
 
@@ -230,6 +231,12 @@ static inline u32 native_apic_msr_read(u32 reg)
 
 static inline void native_x2apic_icr_write(u32 low, u32 id)
 {
+#ifdef CONFIG_THEMIS_GUEST
+	if (themis_pv_io_enabled()) {
+		themis_pv_ipi_write(((__u64)id << 32) | low);
+		return;
+	}
+#endif
 	wrmsrq(APIC_BASE_MSR + (APIC_ICR >> 4), ((__u64) id) << 32 | low);
 }
 

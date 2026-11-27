@@ -924,6 +924,7 @@ config INTEL_TDX_GUEST
 config THEMIS_GUEST
 	bool "Themis Capability Hypervisor - Paravirtualized Guest Support"
 	depends on X86_64
+	select SWIOTLB
 	default y if THEMIS_COCO
 	help
 	  Enable Themis-specific paravirtualizations for Linux guests
@@ -931,9 +932,9 @@ config THEMIS_GUEST
 	  at boot via CPUID leaf 0x40000000 ("ThemisCapa") and the
 	  feature bitmap in EAX of leaf 0x40000001.
 
-	  Today this enables only the fast virtio notification path
-	  (THEMIS_RING_DOORBELL hypercall instead of MMIO writes); more
-	  hypercall-based features will be added over time.
+	  Provides shared-memory platform requests notified through held
+	  capability doorbells. Confidential guests use this transport for
+	  port I/O without exposing private registers to the parent.
 
 	  Independent of THEMIS_COCO: confidential guests need both, but
 	  non-confidential Themis guests can also opt in for the

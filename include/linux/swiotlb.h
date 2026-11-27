@@ -43,6 +43,8 @@ int swiotlb_init_late(size_t size, gfp_t gfp_mask,
 extern void __init swiotlb_update_mem_attributes(void);
 
 #ifdef CONFIG_SWIOTLB
+int __init swiotlb_init_reserved(phys_addr_t start, size_t size);
+bool swiotlb_default_pool_restricted(void);
 
 /**
  * struct io_tlb_pool - IO TLB memory pool descriptor
@@ -186,6 +188,11 @@ void __init swiotlb_adjust_size(unsigned long size);
 phys_addr_t default_swiotlb_base(void);
 phys_addr_t default_swiotlb_limit(void);
 #else
+static inline bool swiotlb_default_pool_restricted(void)
+{
+	return false;
+}
+
 static inline void swiotlb_init(bool addressing_limited, unsigned int flags)
 {
 }
@@ -281,13 +288,13 @@ static inline void swiotlb_sync_single_for_cpu(struct device *dev,
 
 extern void swiotlb_print_info(void);
 
-#ifdef CONFIG_DMA_RESTRICTED_POOL
+#ifdef CONFIG_SWIOTLB
 struct page *swiotlb_alloc(struct device *dev, size_t size);
 bool swiotlb_free(struct device *dev, struct page *page, size_t size);
 
 static inline bool is_swiotlb_for_alloc(struct device *dev)
 {
-	return dev->dma_io_tlb_mem->for_alloc;
+	return dev->dma_io_tlb_mem && dev->dma_io_tlb_mem->for_alloc;
 }
 #else
 static inline struct page *swiotlb_alloc(struct device *dev, size_t size)
@@ -303,6 +310,6 @@ static inline bool is_swiotlb_for_alloc(struct device *dev)
 {
 	return false;
 }
-#endif /* CONFIG_DMA_RESTRICTED_POOL */
+#endif /* CONFIG_SWIOTLB */
 
 #endif /* __LINUX_SWIOTLB_H */

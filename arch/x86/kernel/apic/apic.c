@@ -419,6 +419,17 @@ static int lapic_next_event(unsigned long delta,
 	return 0;
 }
 
+static void lapic_set_tsc_deadline(u64 deadline)
+{
+#ifdef CONFIG_THEMIS_GUEST
+	if (themis_pv_io_enabled()) {
+		themis_pv_tsc_deadline(deadline);
+		return;
+	}
+#endif
+	wrmsrq(MSR_IA32_TSC_DEADLINE, deadline);
+}
+
 static int lapic_next_deadline(unsigned long delta,
 			       struct clock_event_device *evt)
 {
@@ -428,7 +439,7 @@ static int lapic_next_deadline(unsigned long delta,
 	weak_wrmsr_fence();
 
 	tsc = rdtsc();
-	wrmsrq(MSR_IA32_TSC_DEADLINE, tsc + (((u64) delta) * TSC_DIVISOR));
+	lapic_set_tsc_deadline(tsc + (((u64)delta) * TSC_DIVISOR));
 	return 0;
 }
 
@@ -452,7 +463,7 @@ static int lapic_timer_shutdown(struct clock_event_device *evt)
 	 * the timer _and_ zero the counter registers:
 	 */
 	if (v & APIC_LVT_TIMER_TSCDEADLINE)
-		wrmsrq(MSR_IA32_TSC_DEADLINE, 0);
+		lapic_set_tsc_deadline(0);
 	else
 		apic_write(APIC_TMICT, 0);
 

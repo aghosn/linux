@@ -11,6 +11,7 @@
 #include <linux/genalloc.h>
 #include <linux/set_memory.h>
 #include <linux/slab.h>
+#include <linux/swiotlb.h>
 #include <linux/workqueue.h>
 
 static struct gen_pool *atomic_pool_dma __ro_after_init;
@@ -193,6 +194,9 @@ static __init struct gen_pool *__dma_atomic_pool_init(size_t pool_size,
 static int __init dma_atomic_pool_init(void)
 {
 	int ret = 0;
+
+	if (swiotlb_default_pool_restricted())
+		return 0;
 
 	/*
 	 * If coherent_pool was not used on the command line, default the pool

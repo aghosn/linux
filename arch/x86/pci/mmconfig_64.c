@@ -13,6 +13,7 @@
 #include <linux/acpi.h>
 #include <linux/bitmap.h>
 #include <linux/rcupdate.h>
+#include <asm/themis_platform.h>
 #include <asm/e820/api.h>
 #include <asm/pci_x86.h>
 
@@ -42,6 +43,14 @@ err:		*value = -1;
 		rcu_read_unlock();
 		goto err;
 	}
+
+#ifdef CONFIG_THEMIS_GUEST
+	if (themis_pv_iomem(addr)) {
+		*value = themis_pv_iomem_read(addr + reg, len);
+		rcu_read_unlock();
+		return 0;
+	}
+#endif
 
 	switch (len) {
 	case 1:
@@ -74,6 +83,14 @@ static int pci_mmcfg_write(unsigned int seg, unsigned int bus,
 		rcu_read_unlock();
 		return -EINVAL;
 	}
+
+#ifdef CONFIG_THEMIS_GUEST
+	if (themis_pv_iomem(addr)) {
+		themis_pv_iomem_write(addr + reg, len, value);
+		rcu_read_unlock();
+		return 0;
+	}
+#endif
 
 	switch (len) {
 	case 1:

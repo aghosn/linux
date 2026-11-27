@@ -115,6 +115,10 @@ enum fixed_addresses {
 	FIX_APEI_GHES_NMI,
 #endif
 
+#ifdef CONFIG_THEMIS_GUEST
+	FIX_THEMIS_PV_BASE,
+	FIX_THEMIS_PV_END = FIX_THEMIS_PV_BASE + 255,
+#endif
 	__end_of_permanent_fixed_addresses,
 
 	/*

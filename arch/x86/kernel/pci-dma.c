@@ -14,6 +14,7 @@
 #include <asm/iommu.h>
 #include <asm/gart.h>
 #include <asm/x86_init.h>
+#include <asm/themis_platform.h>
 
 #include <xen/xen.h>
 #include <xen/swiotlb-xen.h>
@@ -97,6 +98,12 @@ static inline void __init pci_xen_swiotlb_init(void)
 
 void __init pci_iommu_alloc(void)
 {
+#ifdef CONFIG_SWIOTLB
+	if (themis_pv_init_dma()) {
+		x86_swiotlb_enable = true;
+		return;
+	}
+#endif
 	if (xen_pv_domain()) {
 		pci_xen_swiotlb_init();
 		return;

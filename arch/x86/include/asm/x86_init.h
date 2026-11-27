@@ -334,6 +334,10 @@ struct x86_platform_ops {
 
 struct x86_apic_ops {
 	unsigned int	(*io_apic_read)   (unsigned int apic, unsigned int reg);
+	void		(*io_apic_write)(unsigned int apic, unsigned int reg,
+					 unsigned int value);
+	void		(*io_apic_eoi)(unsigned int apic, unsigned int vector);
+	void		(*io_apic_sync)(unsigned int apic);
 	void		(*restore)(void);
 };
 

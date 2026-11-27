@@ -40,10 +40,10 @@ void native_io_delay(void)
 	switch (io_delay_type) {
 	default:
 	case IO_DELAY_TYPE_0X80:
-		asm volatile ("outb %al, $0x80");
+		outb(0, 0x80);
 		break;
 	case IO_DELAY_TYPE_0XED:
-		asm volatile ("outb %al, $0xed");
+		outb(0, 0xed);
 		break;
 	case IO_DELAY_TYPE_UDELAY:
 		/*

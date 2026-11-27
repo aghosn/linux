@@ -421,6 +421,42 @@ void __init swiotlb_init(bool addressing_limit, unsigned int flags)
 	swiotlb_init_remap(addressing_limit, flags, NULL);
 }
 
+int __init swiotlb_init_reserved(phys_addr_t start, size_t size)
+{
+	struct io_tlb_mem *mem = &io_tlb_default_mem;
+	struct io_tlb_pool *pool = &mem->defpool;
+	unsigned long nslabs = size >> IO_TLB_SHIFT;
+
+	if (mem->nslabs || !size || start + size < start ||
+	    !PAGE_ALIGNED(start) ||
+	    !IS_ALIGNED(size, IO_TLB_SEGSIZE * IO_TLB_SIZE))
+		return -EINVAL;
+	pool->slots = memblock_alloc(array_size(nslabs, sizeof(*pool->slots)),
+				    PAGE_SIZE);
+	pool->areas = memblock_alloc(sizeof(*pool->areas), SMP_CACHE_BYTES);
+	if (!pool->slots || !pool->areas)
+		return -ENOMEM;
+
+	swiotlb_force_bounce = true;
+	default_nareas = 1;
+	default_nslabs = nslabs;
+	mem->force_bounce = true;
+	mem->for_alloc = true;
+#ifdef CONFIG_SWIOTLB_DYNAMIC
+	mem->can_grow = false;
+	mem->phys_limit = start + size - 1;
+#endif
+	swiotlb_init_io_tlb_pool(pool, start, nslabs, false, 1);
+	add_mem_pool(mem, pool);
+	swiotlb_print_info();
+	return 0;
+}
+
+bool swiotlb_default_pool_restricted(void)
+{
+	return io_tlb_default_mem.for_alloc;
+}
+
 /*
  * Systems with larger DMA zones (those that don't support ISA) can
  * initialize the swiotlb later using the slab allocator if needed.
@@ -1761,8 +1797,6 @@ static inline void swiotlb_create_debugfs_files(struct io_tlb_mem *mem,
 
 #endif	/* CONFIG_DEBUG_FS */
 
-#ifdef CONFIG_DMA_RESTRICTED_POOL
-
 struct page *swiotlb_alloc(struct device *dev, size_t size)
 {
 	struct io_tlb_mem *mem = dev->dma_io_tlb_mem;
@@ -1803,6 +1837,8 @@ bool swiotlb_free(struct device *dev, struct page *page, size_t size)
 
 	return true;
 }
+
+#ifdef CONFIG_DMA_RESTRICTED_POOL
 
 static int rmem_swiotlb_device_init(struct reserved_mem *rmem,
 				    struct device *dev)

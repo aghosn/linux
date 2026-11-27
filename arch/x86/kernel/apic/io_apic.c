@@ -261,7 +261,7 @@ static __attribute_const__ struct io_apic __iomem *io_apic_base(int idx)
 		+ (mpc_ioapic_addr(idx) & ~PAGE_MASK);
 }
 
-static inline void io_apic_eoi(unsigned int apic, unsigned int vector)
+void native_io_apic_eoi(unsigned int apic, unsigned int vector)
 {
 	struct io_apic __iomem *io_apic = io_apic_base(apic);
 
@@ -276,13 +276,24 @@ unsigned int native_io_apic_read(unsigned int apic, unsigned int reg)
 	return readl(&io_apic->data);
 }
 
-static void io_apic_write(unsigned int apic, unsigned int reg,
-			  unsigned int value)
+void native_io_apic_write(unsigned int apic, unsigned int reg,
+			 unsigned int value)
 {
 	struct io_apic __iomem *io_apic = io_apic_base(apic);
 
 	writel(reg, &io_apic->index);
 	writel(value, &io_apic->data);
+}
+
+static inline void io_apic_eoi(unsigned int apic, unsigned int vector)
+{
+	x86_apic_ops.io_apic_eoi(apic, vector);
+}
+
+static void io_apic_write(unsigned int apic, unsigned int reg,
+			  unsigned int value)
+{
+	x86_apic_ops.io_apic_write(apic, reg, value);
 }
 
 static struct IO_APIC_route_entry __ioapic_read_entry(int apic, int pin)
@@ -391,12 +402,15 @@ static void io_apic_modify_irq(struct mp_chip_data *data, bool masked,
  * Synchronize the IO-APIC and the CPU by doing a dummy read from the
  * IO-APIC
  */
+void native_io_apic_sync(unsigned int apic)
+{
+	struct io_apic __iomem *io_apic = io_apic_base(apic);
+	readl(&io_apic->data);
+}
+
 static void io_apic_sync(struct irq_pin_list *entry)
 {
-	struct io_apic __iomem *io_apic;
-
-	io_apic = io_apic_base(entry->apic);
-	readl(&io_apic->data);
+	x86_apic_ops.io_apic_sync(entry->apic);
 }
 
 static void mask_ioapic_irq(struct irq_data *irq_data)

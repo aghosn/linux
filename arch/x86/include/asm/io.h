@@ -43,15 +43,61 @@
 #include <asm/pgtable_types.h>
 #include <asm/shared/io.h>
 #include <asm/special_insns.h>
+#include <asm/themis_platform.h>
+
+/* Boot/decompressor code keeps using asm/shared/io.h without kernel hooks. */
+#ifdef CONFIG_THEMIS_GUEST
+#undef inb
+#undef inw
+#undef inl
+#undef outb
+#undef outw
+#undef outl
+
+#define BUILD_THEMIS_PIO(suffix, type)					\
+static inline type themis_in##suffix(u16 port)				\
+{									\
+	if (themis_pv_io_enabled())					\
+		return themis_pv_pio_read(port, sizeof(type));		\
+	return __in##suffix(port);					\
+}									\
+static inline void themis_out##suffix(type value, u16 port)		\
+{									\
+	if (themis_pv_io_enabled())					\
+		themis_pv_pio_write(port, sizeof(type), value);		\
+	else								\
+		__out##suffix(value, port);				\
+}
+
+BUILD_THEMIS_PIO(b, u8)
+BUILD_THEMIS_PIO(w, u16)
+BUILD_THEMIS_PIO(l, u32)
+#undef BUILD_THEMIS_PIO
+
+#define inb themis_inb
+#define inw themis_inw
+#define inl themis_inl
+#define outb themis_outb
+#define outw themis_outw
+#define outl themis_outl
+#endif
 
 #define build_mmio_read(name, size, type, reg, barrier) \
 static inline type name(const volatile void __iomem *addr) \
-{ type ret; asm volatile("mov" size " %1,%0":reg (ret) \
+{ type ret; \
+if (themis_pv_io_enabled() && themis_pv_iomem(addr)) \
+	return themis_pv_iomem_read(addr, sizeof(type)); \
+asm volatile("mov" size " %1,%0":reg (ret) \
 :"m" (*(volatile type __force *)addr) barrier); return ret; }
 
 #define build_mmio_write(name, size, type, reg, barrier) \
 static inline void name(type val, volatile void __iomem *addr) \
-{ asm volatile("mov" size " %0,%1": :reg (val), \
+{ \
+if (themis_pv_io_enabled() && themis_pv_iomem(addr)) { \
+	themis_pv_iomem_write(addr, sizeof(type), val); \
+	return; \
+} \
+asm volatile("mov" size " %0,%1": :reg (val), \
 "m" (*(volatile type __force *)addr) barrier); }
 
 build_mmio_read(readb, "b", unsigned char, "=q", :"memory")
@@ -274,7 +320,8 @@ static inline type in##bwl##_p(u16 port)				\
 									\
 static inline void outs##bwl(u16 port, const void *addr, unsigned long count) \
 {									\
-	if (cc_platform_has(CC_ATTR_GUEST_UNROLL_STRING_IO)) {		\
+	if (themis_pv_io_enabled() ||					\
+	    cc_platform_has(CC_ATTR_GUEST_UNROLL_STRING_IO)) {		\
 		type *value = (type *)addr;				\
 		while (count) {						\
 			out##bwl(*value, port);				\
@@ -290,7 +337,8 @@ static inline void outs##bwl(u16 port, const void *addr, unsigned long count) \
 									\
 static inline void ins##bwl(u16 port, void *addr, unsigned long count)	\
 {									\
-	if (cc_platform_has(CC_ATTR_GUEST_UNROLL_STRING_IO)) {		\
+	if (themis_pv_io_enabled() ||					\
+	    cc_platform_has(CC_ATTR_GUEST_UNROLL_STRING_IO)) {		\
 		type *value = (type *)addr;				\
 		while (count) {						\
 			*value = in##bwl(port);				\

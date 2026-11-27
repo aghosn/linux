@@ -173,5 +173,8 @@ EXPORT_SYMBOL_GPL(x86_platform);
 
 struct x86_apic_ops x86_apic_ops __ro_after_init = {
 	.io_apic_read	= native_io_apic_read,
+	.io_apic_write	= native_io_apic_write,
+	.io_apic_eoi	= native_io_apic_eoi,
+	.io_apic_sync	= native_io_apic_sync,
 	.restore	= native_restore_boot_irq_mode,
 };

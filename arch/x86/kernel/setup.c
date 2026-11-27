@@ -941,6 +941,7 @@ void __init setup_arch(char **cmdline_p)
 	jump_label_init();
 	static_call_init();
 	early_ioremap_init();
+	themis_platform_init();
 
 	setup_olpc_ofw_pgd();
 
@@ -1085,8 +1086,6 @@ void __init setup_arch(char **cmdline_p)
 	 * Needs to run after memblock setup because it needs the physical
 	 * memory size.
 	 */
-	themis_platform_init();
-	themis_coco_init();
 	mem_encrypt_setup_arch();
 	cc_random_init();
 

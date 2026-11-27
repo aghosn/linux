@@ -12,33 +12,43 @@
 #define _ASM_X86_THEMIS_HCALL_H
 
 #include <linux/types.h>
+#include <linux/themis_abi.h>
 
-/* Opcode mirror of themis_abi::opcodes::THEMIS_RING_DOORBELL. */
-#define THEMIS_OP_RING_DOORBELL		0x23ULL
-
-/**
- * themis_ring_doorbell - signal a doorbell registered by the parent domain.
- * @gpa:   doorbell guest-physical address (matches the GPA the parent
- *         registered via REGISTER_DOORBELL — e.g. the virtio notify region).
- * @value: doorbell payload (e.g. virtio queue index).
- *
- * Returns 0 on success, or a themis_abi::errors error code on failure
- * (for example -ENOENT-equivalent if no doorbell matches @gpa).
- *
- * Note: on success the capavisor context-switches to the parent before
- * returning; from the guest's perspective the VMCALL just appears to take
- * longer than a normal instruction.
- */
-static __always_inline long themis_ring_doorbell(u64 gpa, u64 value)
+static __always_inline long themis_yield(void)
 {
+	u64 arg0 = 0, arg1 = 0, arg2 = 0;
 	long ret;
 
 	asm volatile("vmcall"
-		     : "=a"(ret)
-		     : "a"(THEMIS_OP_RING_DOORBELL),
-		       "D"(gpa),
-		       "S"(value)
-		     : "memory");
+		     : "=a"(ret), "+D"(arg0), "+S"(arg1), "+d"(arg2)
+		     : "a"(THEMIS_OP_SWITCH)
+		     : "r9", "r10", "r11", "memory");
+	return ret;
+}
+
+static __always_inline long themis_notify(u64 handle, u64 value)
+{
+	u64 arg2 = 0;
+	long ret;
+
+	asm volatile("vmcall"
+		     : "=a"(ret), "+D"(handle), "+S"(value), "+d"(arg2)
+		     : "a"(THEMIS_OP_NOTIFY)
+		     : "r9", "r10", "r11", "memory");
+	return ret;
+}
+
+static __always_inline long themis_attest_self(u64 offset, u64 *total, u64 *wrote)
+{
+	u64 arg0 = 0, arg2 = 0;
+	long ret;
+
+	asm volatile("vmcall"
+		     : "=a"(ret), "+D"(arg0), "+S"(offset), "+d"(arg2)
+		     : "a"(THEMIS_OP_ATTEST_SELF)
+		     : "r9", "r10", "r11", "memory");
+	*total = arg0;
+	*wrote = offset;
 	return ret;
 }
 
